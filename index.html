@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CAT DROP — UPSIDE-DOWN CAT MEME GENERATOR | WICK.PICS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bungee+Shade&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90' transform='rotate(180 50 50)'>🐱</text></svg>">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #1a1c24;
+      color: #fff;
+      font-family: 'Inter', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+    }
+    h1 {
+      font-family: 'Bungee Shade', cursive;
+      font-size: clamp(1.4rem, 5vw, 2rem);
+      color: #0f0;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #777;
+      font-size: 0.85rem;
+      margin-bottom: 28px;
+    }
+
+    /* Drop zone */
+    .dropzone {
+      border: 2px dashed rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: rgba(255,255,255,0.02);
+    }
+    .dropzone:hover, .dropzone.active {
+      border-color: rgba(0,255,0,0.4);
+      background: rgba(0,255,0,0.03);
+    }
+    .dropzone-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.6; }
+    .dropzone-text { color: #888; font-size: 0.85rem; }
+    .dropzone-hint { color: #555; font-size: 0.75rem; margin-top: 6px; }
+
+    /* Preview */
+    .preview-area {
+      display: none;
+      text-align: center;
+      margin-top: 24px;
+    }
+    .preview-area.show { display: block; }
+    .canvas-wrap {
+      display: inline-block;
+      max-width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(0,255,0,0.12), 0 0 80px rgba(0,255,0,0.04);
+    }
+    canvas { display: block; max-width: 100%; height: auto; cursor: grab; touch-action: none; }
+    canvas.dragging { cursor: grabbing; }
+
+    /* Controls */
+    .controls {
+      display: none;
+      margin-top: 24px;
+      padding: 20px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px;
+    }
+    .controls.show { display: block; }
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .control-row.stack { display: block; }
+    .control-label { color: #999; font-size: 0.8rem; white-space: nowrap; }
+    .control-label span { color: #ccc; font-weight: 600; }
+
+    .zoom-preset-btn {
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: transparent;
+      color: #aaa;
+      font-size: 0.7rem;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      white-space: nowrap;
+    }
+    .zoom-preset-btn:hover { border-color: #0f0; color: #0f0; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.12);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #0f0;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px; height: 16px; border: none;
+      border-radius: 50%; background: #0f0; cursor: pointer;
+    }
+    .slider-line { display: flex; align-items: center; gap: 8px; flex: 1; }
+
+    /* Cat picker */
+    .cat-pills {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .cat-pill {
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.04);
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+      overflow: hidden;
+    }
+    .cat-pill:hover { border-color: rgba(0,255,0,0.4); transform: translateY(-2px); }
+    .cat-pill.active { border-color: #0f0; background: rgba(0,255,0,0.1); box-shadow: 0 0 10px rgba(0,255,0,0.25); }
+    .cat-pill img {
+      width: 100%; height: 100%;
+      object-fit: contain;
+      transform: rotate(180deg);   /* show the cats upside-down, as they'll hang */
+    }
+
+    .hint { color: #666; font-size: 0.72rem; margin-top: 4px; text-align: center; line-height: 1.5; }
+
+    /* Buttons */
+    .actions {
+      display: none;
+      margin-top: 20px;
+      gap: 12px;
+      justify-content: center;
+    }
+    .actions.show { display: flex; }
+    .btn {
+      padding: 12px 28px;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: #0f0; color: #000; }
+    .btn-primary:hover { background: #3f3; transform: translateY(-1px); }
+    .btn-secondary {
+      background: rgba(255,255,255,0.06);
+      color: #ccc;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+
+    /* Troll Box pointer */
+    .troll-pointer {
+      margin-top: 40px;
+      padding: 18px 22px;
+      background: linear-gradient(180deg, rgba(60,40,18,0.5) 0%, rgba(30,20,10,0.4) 100%);
+      border: 1px solid rgba(201,168,107,0.25);
+      border-radius: 10px;
+      text-align: center;
+      color: #c9a86b;
+    }
+    .troll-pointer h2 {
+      font-size: 1rem; font-weight: 700; letter-spacing: 3px;
+      margin-bottom: 4px; color: #c9a86b;
+    }
+    .troll-pointer p { font-size: 0.78rem; color: #8a7a55; margin-bottom: 10px; }
+    .troll-pointer a {
+      display: inline-block; padding: 6px 14px; border-radius: 6px;
+      background: rgba(107,74,31,0.4); border: 1px solid rgba(201,168,107,0.4);
+      color: #d4cfb6; text-decoration: none; font-size: 0.78rem;
+      font-weight: 600; letter-spacing: 1px;
+    }
+    .troll-pointer a:hover { background: rgba(107,74,31,0.6); }
+  </style>
+</head>
+<body>
+  <div style="width:100%;padding:6px 12px;background:linear-gradient(90deg,#0d9488,#065f46);font-family:sans-serif;box-sizing:border-box;">
+    <div style="max-width:720px;margin:0 auto;">
+      <div style="text-align:center;margin-bottom:4px;">
+        <a href="https://crypto.wick.pics" style="font-size:13px;font-weight:500;letter-spacing:0.3px;color:#d1fae5;text-decoration:none;"><span style="opacity:0.75">Powered by</span> <b>Green Wick</b> <span style="opacity:0.75">Cryptocurrency</span></a>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:12px;">
+        <a href="https://wick.pics" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap;background:rgba(255,255,255,0.12);color:#d1fae5;text-decoration:none;">&larr; Back to WICK Agent Hub</a>
+        <a href="https://greenwick.tiiny.site/#join" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;white-space:nowrap;background:rgba(255,255,255,0.18);color:#ecfdf5;text-decoration:none;">Buy $WICK &rarr;</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container" style="margin-top:24px;">
+    <h1>CAT DROP</h1>
+    <p class="subtitle">Upload a pic &mdash; drop an upside-down cat from the top. Drag &amp; zoom both.</p>
+
+    <!-- Drop Zone -->
+    <div class="dropzone" id="dropzone">
+      <div class="dropzone-icon">&#x1F431;</div>
+      <p class="dropzone-text">Drop your image here or click to browse</p>
+      <p class="dropzone-hint">PNG, JPG, WebP &mdash; a cat will hang from the top</p>
+      <input type="file" id="fileInput" accept="image/*" style="display:none">
+    </div>
+
+    <!-- Preview -->
+    <div class="preview-area" id="previewArea">
+      <div class="canvas-wrap">
+        <canvas id="canvas" width="460" height="460"></canvas>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls" id="controls">
+      <div class="control-row stack">
+        <span class="control-label">Pick a cat &mdash; it drops from the top</span>
+        <div class="cat-pills" id="catPills"></div>
+      </div>
+      <div class="control-row">
+        <span class="control-label">Photo zoom <span id="imgZoomVal">100%</span></span>
+        <div class="slider-line">
+          <input type="range" id="imgZoom" min="100" max="300" value="100">
+          <button class="zoom-preset-btn" id="imgZoomReset">Reset</button>
+        </div>
+      </div>
+      <div class="control-row">
+        <span class="control-label">Cat zoom <span id="catZoomVal">100%</span></span>
+        <div class="slider-line">
+          <input type="range" id="catZoom" min="35" max="240" value="100">
+          <button class="zoom-preset-btn" id="catZoomReset">Reset</button>
+        </div>
+      </div>
+      <p class="hint">Drag the <b>cat</b> to move it &bull; drag the <b>photo</b> to reposition (zoom the photo in first).<br>The cat stays pinned to the top &mdash; it can&rsquo;t be dragged down into the picture.</p>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions" id="actions">
+      <button class="btn btn-secondary" id="resetBtn">Change Image</button>
+      <button class="btn btn-primary" id="downloadBtn">Download</button>
+    </div>
+
+    <!-- Troll Box pointer -->
+    <div class="troll-pointer">
+      <h2>TROLL BOX</h2>
+      <p>Community ideas, hot takes, and feature requests live under the bridge.</p>
+      <a href="https://crypto.wick.pics/troll">Visit the TROLL BOX &rarr;</a>
+    </div>
+  </div>
+
+<script>
+const CAT_FILES = ['cat1.png','cat2.png','cat3.png','cat4.png','cat5.png','cat6.png'];
+const MAX_W = 460, MAX_H = 540;   // max preview (logical) box
+const EXPORT_LONG = 1400;         // longest side of the downloaded PNG
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let baseImg = null;
+let catImg = null;                // currently selected cat <img>
+let catSampleCtx = null;          // offscreen ctx (natural cat) for alpha hit-testing
+let catImages = [];               // preloaded cat <img> elements
+let selectedCatIdx = 0;           // guards async cat loads against rapid switches
+
+let viewW = 460, viewH = 460;     // logical canvas size (matches photo aspect)
+
+// photo transform
+let imgZoom = 100, imgPanX = 0, imgPanY = 0;
+// cat transform — catX/catY are the cat bounding-box TOP-LEFT in logical coords
+let catZoom = 100, catX = 0, catY = 0;
+
+let drag = null;  // {target:'cat'|'image', lastX, lastY}
+
+// ---------- cat preloading ----------
+function preloadCats() {
+  const pills = document.getElementById('catPills');
+  CAT_FILES.forEach((f, i) => {
+    const img = new Image();
+    img.src = 'cats/' + f;
+    catImages[i] = img;
+    const pill = document.createElement('button');
+    pill.className = 'cat-pill' + (i === 0 ? ' active' : '');
+    pill.dataset.idx = i;
+    const thumb = document.createElement('img');
+    thumb.src = 'cats/' + f;
+    thumb.alt = 'cat ' + (i + 1);
+    pill.appendChild(thumb);
+    pills.appendChild(pill);
+  });
+  pills.addEventListener('click', e => {
+    const pill = e.target.closest('.cat-pill');
+    if (!pill) return;
+    document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    selectCat(parseInt(pill.dataset.idx, 10));
+  });
+}
+
+function buildSampleCtx(img) {
+  // small offscreen canvas holding the cat at (capped) natural resolution,
+  // used to read alpha so dragging only grabs the cat where it's actually drawn.
+  const off = document.createElement('canvas');
+  off.width = img.naturalWidth || img.width;
+  off.height = img.naturalHeight || img.height;
+  const c = off.getContext('2d', { willReadFrequently: true });
+  c.drawImage(img, 0, 0);
+  return c;
+}
+
+function selectCat(idx) {
+  selectedCatIdx = idx;
+  const img = catImages[idx];
+  const apply = () => {
+    if (selectedCatIdx !== idx) return;   // a newer selection has won — ignore this late load
+    catImg = img;
+    try { catSampleCtx = buildSampleCtx(img); } catch (e) { catSampleCtx = null; }
+    if (baseImg) { placeCatDefault(); render(); }
+  };
+  if (img.complete && img.naturalWidth) apply();
+  else {
+    img.addEventListener('load', apply, { once: true });
+    img.addEventListener('error', () => {}, { once: true });  // a 404 leaves the previous cat in place
+  }
+}
+
+// ---------- layout ----------
+function fitView() {
+  const ar = baseImg.width / baseImg.height;
+  if (ar >= 1) { viewW = MAX_W; viewH = Math.round(MAX_W / ar); }
+  else { viewH = MAX_H; viewW = Math.round(MAX_H * ar); }
+  // guard against extreme aspect ratios
+  if (viewH > MAX_H) { viewH = MAX_H; viewW = Math.round(MAX_H * ar); }
+  if (viewW > MAX_W) { viewW = MAX_W; viewH = Math.round(MAX_W / ar); }
+}
+
+function catSize() {
+  // cat width at zoom 100 = 55% of the photo width
+  const w = viewW * 0.55 * (catZoom / 100);
+  const ar = catImg ? (catImg.naturalWidth / catImg.naturalHeight) : (560 / 660);
+  return { w, h: w / ar };
+}
+
+function placeCatDefault() {
+  const { w, h } = catSize();
+  catX = (viewW - w) / 2;
+  catY = -h * 0.18;   // slightly emerged from the top; user can drag down to 0
+  clampCat();
+}
+
+// ---------- clamping ----------
+function imgMargins() {
+  const s = imgZoom / 100;
+  return { mx: (viewW * s - viewW) / 2, my: (viewH * s - viewH) / 2 };
+}
+function clampImg() {
+  const { mx, my } = imgMargins();
+  imgPanX = Math.max(-mx, Math.min(mx, imgPanX));
+  imgPanY = Math.max(-my, Math.min(my, imgPanY));
+}
+function clampCat() {
+  const { w, h } = catSize();
+  // vertical: top may retract above the frame, but NEVER descend below the top
+  // edge of the photo — so the cat always reads as dropped from the top.
+  const MAX_TOP = 0;            // lower limit: cat top cannot go below image top
+  const MIN_TOP = -h * 0.85;    // upper limit: can pull most of the cat off the top
+  catY = Math.max(MIN_TOP, Math.min(MAX_TOP, catY));
+  // horizontal: keep the cat's centre within the frame
+  catX = Math.max(-w / 2, Math.min(viewW - w / 2, catX));
+}
+
+// ---------- render ----------
+function render(scale) {
+  if (!baseImg) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const s = scale || dpr;          // preview renders at device-pixel ratio for crisp HiDPI/retina
+  const W = Math.round(viewW * s), H = Math.round(viewH * s);
+  canvas.width = W; canvas.height = H;
+  if (!scale) canvas.style.width = viewW + 'px';   // display at logical size; CSS max-width keeps it responsive
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0e0f14';
+  ctx.fillRect(0, 0, W, H);
+
+  // --- photo (cover-fit, zoom, pan) ---
+  const z = imgZoom / 100;
+  const drawW = viewW * z * s, drawH = viewH * z * s;
+  const dx = (W - drawW) / 2 + imgPanX * s;
+  const dy = (H - drawH) / 2 + imgPanY * s;
+  // 1px outward bleed so sub-pixel rounding of W/H never exposes the background fill at cover
+  ctx.drawImage(baseImg, dx - 1, dy - 1, drawW + 2, drawH + 2);
+
+  // --- cat (rotated 180°, hanging from the top) ---
+  if (catImg && catImg.complete) {
+    const { w, h } = catSize();
+    const cw = w * s, ch = h * s;
+    const cx = (catX + w / 2) * s, cy = (catY + h / 2) * s; // centre in device px
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI);
+    ctx.drawImage(catImg, -cw / 2, -ch / 2, cw, ch);
+    ctx.restore();
+  }
+}
+
+// ---------- hit testing ----------
+function pointInCat(lx, ly) {
+  if (!catImg) return false;
+  const { w, h } = catSize();
+  const u = (lx - catX) / w, v = (ly - catY) / h;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return false;
+  if (!catSampleCtx) return true;            // bbox fallback
+  // cat is drawn rotated 180°, so map to the source's opposite corner
+  const sw = catSampleCtx.canvas.width, sh = catSampleCtx.canvas.height;
+  const sx = Math.min(sw - 1, Math.max(0, Math.floor((1 - u) * sw)));
+  const sy = Math.min(sh - 1, Math.max(0, Math.floor((1 - v) * sh)));
+  try { return catSampleCtx.getImageData(sx, sy, 1, 1).data[3] > 30; }
+  catch (e) { return true; }
+}
+
+function toLogical(clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (clientX - r.left) / r.width * viewW, y: (clientY - r.top) / r.height * viewH };
+}
+
+// ---------- drag ----------
+function pointerDown(clientX, clientY) {
+  const p = toLogical(clientX, clientY);
+  drag = { target: pointInCat(p.x, p.y) ? 'cat' : 'image', lastX: clientX, lastY: clientY };
+  canvas.classList.add('dragging');
+}
+function pointerMove(clientX, clientY) {
+  if (!drag) return;
+  const r = canvas.getBoundingClientRect();
+  const fx = viewW / r.width, fy = viewH / r.height;
+  const dxp = (clientX - drag.lastX) * fx, dyp = (clientY - drag.lastY) * fy;
+  drag.lastX = clientX; drag.lastY = clientY;
+  if (drag.target === 'cat') { catX += dxp; catY += dyp; clampCat(); }
+  else { imgPanX += dxp; imgPanY += dyp; clampImg(); }
+  render();
+}
+function pointerUp() { drag = null; canvas.classList.remove('dragging'); }
+
+canvas.addEventListener('mousedown', e => { e.preventDefault(); pointerDown(e.clientX, e.clientY); });
+window.addEventListener('mousemove', e => {
+  if (drag && e.buttons === 0) { pointerUp(); return; }  // self-heal if the button was released off-window
+  pointerMove(e.clientX, e.clientY);
+});
+window.addEventListener('mouseup', pointerUp);
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length !== 1) { pointerUp(); return; }   // ignore multi-touch; don't hijack pinch
+  const t = e.touches[0]; pointerDown(t.clientX, t.clientY);
+}, { passive: true });
+canvas.addEventListener('touchmove', e => {
+  if (!drag) return;
+  if (e.touches.length !== 1) { pointerUp(); return; }   // a 2nd finger landed — stop dragging, don't fight it
+  e.preventDefault();
+  const t = e.touches[0]; pointerMove(t.clientX, t.clientY);
+}, { passive: false });
+canvas.addEventListener('touchend', e => { if (e.touches.length === 0) pointerUp(); });  // only end on the last finger
+canvas.addEventListener('touchcancel', pointerUp);
+
+// ---------- file handling ----------
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('active'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('active'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('active');
+  if (e.dataTransfer.files[0]) loadImage(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) loadImage(e.target.files[0]); });
+
+function loadImage(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      baseImg = img;
+      imgZoom = 100; imgPanX = 0; imgPanY = 0;
+      document.getElementById('imgZoom').value = 100;
+      document.getElementById('imgZoomVal').textContent = '100%';
+      fitView();
+      if (!catImg) selectCat(0); else placeCatDefault();
+      render();
+      dropzone.style.display = 'none';
+      document.getElementById('previewArea').classList.add('show');
+      document.getElementById('controls').classList.add('show');
+      document.getElementById('actions').classList.add('show');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ---------- controls ----------
+document.getElementById('imgZoom').addEventListener('input', e => {
+  imgZoom = parseInt(e.target.value, 10);
+  document.getElementById('imgZoomVal').textContent = imgZoom + '%';
+  clampImg(); render();
+});
+document.getElementById('imgZoomReset').addEventListener('click', () => {
+  imgZoom = 100; imgPanX = 0; imgPanY = 0;
+  document.getElementById('imgZoom').value = 100;
+  document.getElementById('imgZoomVal').textContent = '100%';
+  render();
+});
+document.getElementById('catZoom').addEventListener('input', e => {
+  // keep the cat's centre fixed while resizing, then re-clamp
+  const before = catSize();
+  const cxC = catX + before.w / 2;
+  catZoom = parseInt(e.target.value, 10);
+  document.getElementById('catZoomVal').textContent = catZoom + '%';
+  const after = catSize();
+  catX = cxC - after.w / 2;
+  clampCat(); render();
+});
+document.getElementById('catZoomReset').addEventListener('click', () => {
+  catZoom = 100;
+  document.getElementById('catZoom').value = 100;
+  document.getElementById('catZoomVal').textContent = '100%';
+  if (baseImg) placeCatDefault();
+  render();
+});
+
+// ---------- download (full resolution) ----------
+document.getElementById('downloadBtn').addEventListener('click', () => {
+  const scale = Math.max(1, EXPORT_LONG / Math.max(viewW, viewH));
+  render(scale);
+  const link = document.createElement('a');
+  link.download = 'cat-drop.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  render(); // restore preview
+});
+
+// ---------- reset ----------
+document.getElementById('resetBtn').addEventListener('click', () => {
+  baseImg = null; drag = null;
+  fileInput.value = '';
+  dropzone.style.display = '';
+  document.getElementById('previewArea').classList.remove('show');
+  document.getElementById('controls').classList.remove('show');
+  document.getElementById('actions').classList.remove('show');
+  canvas.width = 460; canvas.height = 460;
+  canvas.style.width = '';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+});
+
+preloadCats();
+selectCat(0);
+</script>
+</body>
+</html>
